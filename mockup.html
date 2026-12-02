@@ -1,0 +1,220 @@
+<title>Echo Volume</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: fake macOS desktop, menu bar on top, glass popover anchored under the menubar icon */
+:root{
+  --wall-a:#9fc3d9; --wall-b:#d9c7e8; --wall-c:#f1d9c4;
+  --bar:rgba(255,255,255,.55); --bar-fg:#1d1f24;
+  --pop:rgba(246,247,250,.82); --pop-border:rgba(0,0,0,.08);
+  --fg:#1b1d22; --muted:#6b7280; --line:rgba(0,0,0,.08);
+  --track:rgba(0,0,0,.10); --fill:#1d8cf8; --fill-2:#31c3ff;
+  --row-hover:rgba(0,0,0,.05); --chip:rgba(0,0,0,.06);
+  --ring:#00caff; --warn:#ff9f0a;
+  --font:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --wall-a:#1d2c44; --wall-b:#2e2147; --wall-c:#3b2a26;
+  --bar:rgba(20,22,28,.55); --bar-fg:#f2f3f5;
+  --pop:rgba(36,38,46,.82); --pop-border:rgba(255,255,255,.10);
+  --fg:#f2f3f5; --muted:#9aa1ad; --line:rgba(255,255,255,.08);
+  --track:rgba(255,255,255,.14); --row-hover:rgba(255,255,255,.06); --chip:rgba(255,255,255,.08);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --wall-a:#1d2c44; --wall-b:#2e2147; --wall-c:#3b2a26;
+  --bar:rgba(20,22,28,.55); --bar-fg:#f2f3f5;
+  --pop:rgba(36,38,46,.82); --pop-border:rgba(255,255,255,.10);
+  --fg:#f2f3f5; --muted:#9aa1ad; --line:rgba(255,255,255,.08);
+  --track:rgba(255,255,255,.14); --row-hover:rgba(255,255,255,.06); --chip:rgba(255,255,255,.08);
+  color-scheme:dark}
+
+html,body{height:100%}
+body{background:linear-gradient(135deg,var(--wall-a),var(--wall-b) 55%,var(--wall-c));font-family:var(--font);color:var(--fg);overflow:hidden;-webkit-font-smoothing:antialiased}
+.menubar{position:fixed;inset:0 0 auto;height:30px;padding-top:env(safe-area-inset-top,0px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;align-items:center;gap:18px;background:var(--bar);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);color:var(--bar-fg);font-size:13px;z-index:5}
+.menubar .left{display:flex;gap:18px;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
+.menubar .left b{font-weight:700}
+.menubar .right{margin-left:auto;display:flex;gap:14px;align-items:center;white-space:nowrap}
+.mb-ico{width:16px;height:16px;opacity:.85}
+.mb-btn{display:flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:6px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.mb-btn[aria-expanded="true"],.mb-btn:hover{background:var(--chip)}
+.mb-btn:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.mb-btn .lvl{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;opacity:.8}
+.hide-sm{}
+@media (max-width:520px){.hide-sm{display:none}}
+
+.pop{position:fixed;top:calc(38px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:min(340px,calc(100vw - 24px));
+  background:var(--pop);backdrop-filter:blur(40px) saturate(1.8);-webkit-backdrop-filter:blur(40px) saturate(1.8);
+  border:1px solid var(--pop-border);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.12);
+  padding:12px;display:flex;flex-direction:column;gap:10px;transform-origin:top right;transition:opacity .16s,transform .16s}
+.pop.closed{opacity:0;transform:scale(.96) translateY(-4px);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.pop{transition:none}}
+
+.head{display:flex;align-items:center;gap:8px;padding:2px 4px}
+.head h1{font-size:13px;font-weight:600;margin:0}
+.status{margin-left:auto;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;background:#30d158}
+
+.master{background:var(--chip);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.master .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.master .lbl strong{color:var(--fg);font-weight:600}
+.big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fg)}
+
+.slider-row{display:flex;align-items:center;gap:8px}
+.step{width:26px;height:26px;border-radius:50%;border:0;background:var(--chip);color:var(--fg);font:600 15px/1 var(--font);cursor:pointer;flex:none}
+.step:hover{background:var(--row-hover)}
+.step:focus-visible,input[type=range]:focus-visible,.mute:focus-visible,.dev:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:22px;background:transparent;cursor:pointer;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--fill),var(--fill-2)) 0/var(--p) 100% no-repeat,var(--track)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--track)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--fill),var(--fill-2))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+input.muted{--fill:#8e8e93;--fill-2:#aeaeb2}
+
+.sec{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:2px 4px 0}
+.list{display:flex;flex-direction:column;gap:2px}
+.dev{display:grid;grid-template-columns:30px 1fr auto;grid-template-rows:auto auto;column-gap:10px;row-gap:4px;align-items:center;padding:8px;border-radius:10px}
+.dev:hover{background:var(--row-hover)}
+.dev.sel{background:var(--row-hover)}
+.av{grid-row:1/3;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--chip);position:relative}
+.av svg{width:16px;height:16px}
+.av.playing::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--ring);opacity:.8}
+.name{font-size:13px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name small{display:block;font-size:11px;color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.val{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;min-width:52px}
+.val b{color:var(--fg);font-weight:600}
+.dev .slider-row{grid-column:2/4}
+.mute{width:22px;height:22px;border:0;background:transparent;color:var(--muted);cursor:pointer;border-radius:6px;display:grid;place-items:center;flex:none}
+.mute:hover{background:var(--chip);color:var(--fg)}
+.mute svg{width:15px;height:15px}
+.dev.offline{opacity:.5}
+.dev.offline input,.dev.offline .mute{pointer-events:none}
+
+.foot{border-top:1px solid var(--line);padding:8px 4px 0;display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted)}
+kbd{font:600 10px/1 var(--font);background:var(--chip);border-radius:4px;padding:3px 5px;color:var(--fg)}
+
+.toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--pop);border:1px solid var(--pop-border);
+  backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);padding:10px 16px;border-radius:14px;font-size:13px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);transition:opacity .2s}
+.toast.off{opacity:0}
+.hint{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--bar-fg);opacity:.7;max-width:260px}
+@media (max-width:520px){.hint{display:none}}
+</style>
+
+<div class="menubar">
+  <div class="left"><b></b><b>Finder</b><span class="hide-sm">Arquivo</span><span class="hide-sm">Editar</span><span class="hide-sm">Visualizar</span></div>
+  <div class="right">
+    <svg class="mb-ico hide-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>
+    <svg class="mb-ico hide-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2.5"/><rect x="4" y="9" width="11" height="6" rx="1" fill="currentColor"/><path d="M22 10.5v3"/></svg>
+    <button class="mb-btn" id="mbBtn" aria-expanded="true" aria-controls="pop" title="Volume das Alexas (role a roda do mouse aqui)">
+      <svg class="mb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
+      <span class="lvl" id="mbLvl">5</span>
+    </button>
+    <span id="clock">sáb 14 nov 21:40</span>
+  </div>
+</div>
+
+<section class="pop" id="pop" aria-label="Volume das Alexas">
+  <div class="head">
+    <h1>Echo Volume</h1>
+    <span class="status"><span class="dot"></span>conectado à Amazon</span>
+  </div>
+
+  <div class="master">
+    <div class="lbl"><span>Todos os Echos <strong id="mName">· Sala</strong></span><span>nível Alexa</span></div>
+    <div class="slider-row">
+      <button class="step" id="mDown" aria-label="Diminuir">−</button>
+      <input type="range" id="master" min="0" max="10" step="1" value="5" aria-label="Volume do Echo selecionado">
+      <button class="step" id="mUp" aria-label="Aumentar">+</button>
+      <span class="big" id="mVal">5</span>
+    </div>
+  </div>
+
+  <div class="sec">Dispositivos</div>
+  <div class="list" id="list"></div>
+
+  <div class="foot">
+    <span><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>↑</kbd> <kbd>↓</kbd> volume</span>
+    <span><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>M</kbd> mudo</span>
+    <span>roda do mouse no ícone</span>
+  </div>
+</section>
+
+<div class="toast off" id="toast"></div>
+<p class="hint">Mockup. Clica no ícone ◉ da barra, arrasta os sliders, usa ⌥⌘↑/↓ ou rola a roda do mouse em cima do ícone.</p>
+
+<script>
+const icons={
+  dot:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M8 8.5c2.3-1.4 5.7-1.4 8 0"/></svg>',
+  show:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10"/></svg>',
+  studio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h12v16H6z"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="8" r="1"/></svg>',
+  on:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
+  off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'
+};
+const devs=[
+  {id:'sala',name:'Echo Dot Sala',sub:'Tocando · Spotify, Lofi Girl',icon:'dot',v:5,playing:true},
+  {id:'quarto',name:'Echo Studio Quarto',sub:'Parado',icon:'studio',v:3},
+  {id:'cozinha',name:'Echo Show Cozinha',sub:'Parado',icon:'show',v:7},
+  {id:'escrit',name:'Echo Dot Escritório',sub:'Offline',icon:'dot',v:4,offline:true}
+];
+let sel='sala';
+const $=s=>document.querySelector(s);
+const list=$('#list');
+
+function paint(input){input.style.setProperty('--p',(input.value/input.max*100)+'%')}
+function render(){
+  list.innerHTML='';
+  devs.forEach(d=>{
+    const row=document.createElement('div');
+    row.className='dev'+(d.id===sel?' sel':'')+(d.offline?' offline':'');
+    row.tabIndex=0;
+    row.innerHTML=`<div class="av${d.playing?' playing':''}">${icons[d.icon]}</div>
+      <div class="name">${d.name}<small>${d.sub}</small></div>
+      <div class="val"><b>${d.muted?'mudo':d.v}</b>${d.muted?'':' / 10'}</div>
+      <div class="slider-row">
+        <button class="mute" aria-label="Mudo ${d.name}">${d.muted?icons.off:icons.on}</button>
+        <input type="range" id="r-${d.id}" min="0" max="10" step="1" value="${d.muted?0:d.v}" aria-label="Volume ${d.name}" class="${d.muted?'muted':''}">
+      </div>`;
+    const r=row.querySelector('input');paint(r);
+    r.addEventListener('input',()=>{d.v=+r.value;d.muted=false;sel=d.id;syncValOnly(row,d);paint(r);syncMaster()});
+    r.addEventListener('change',()=>send(d));
+    row.querySelector('.mute').addEventListener('click',e=>{e.stopPropagation();d.muted=!d.muted;render();syncMaster();toast(d.muted?`${d.name} no mudo`:`${d.name} volume ${d.v}`)});
+    row.addEventListener('click',e=>{if(e.target.closest('input,button'))return;if(d.offline)return;sel=d.id;render();syncMaster()});
+    row.addEventListener('keydown',e=>{if(e.key==='Enter'&&!d.offline){sel=d.id;render();syncMaster()}});
+    list.appendChild(row);
+  });
+}
+function syncValOnly(row,d){row.querySelector('.val').innerHTML=`<b>${d.v}</b> / 10`;row.querySelector('input').classList.remove('muted')}
+function cur(){return devs.find(d=>d.id===sel)}
+function syncMaster(){
+  const d=cur();const m=$('#master');m.value=d.muted?0:d.v;paint(m);
+  $('#mVal').textContent=d.muted?'–':d.v;$('#mbLvl').textContent=d.muted?'×':d.v;
+  $('#mName').textContent='· '+d.name.replace(/^Echo (Dot|Show|Studio) /,'');
+}
+function setCur(v,announce=true){
+  const d=cur();d.v=Math.max(0,Math.min(10,v));d.muted=false;render();syncMaster();if(announce)send(d);
+}
+let tt;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('off');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('off'),1300)}
+function send(d){toast(`${d.name} → volume ${d.v}`)} // no app real: alexa-remote2 sendSequenceCommand(serial,'volume',v*10)
+
+$('#master').addEventListener('input',e=>{const d=cur();d.v=+e.target.value;d.muted=false;paint(e.target);$('#mVal').textContent=d.v;$('#mbLvl').textContent=d.v;
+  const r=document.getElementById('r-'+d.id);r.value=d.v;paint(r);r.classList.remove('muted');r.closest('.dev').querySelector('.val').innerHTML=`<b>${d.v}</b> / 10`});
+$('#master').addEventListener('change',()=>send(cur()));
+$('#mUp').onclick=()=>setCur(cur().v+1);
+$('#mDown').onclick=()=>setCur(cur().v-1);
+
+const btn=$('#mbBtn'),pop=$('#pop');
+btn.onclick=()=>{const open=pop.classList.toggle('closed');btn.setAttribute('aria-expanded',String(!open))};
+document.addEventListener('click',e=>{if(!pop.contains(e.target)&&!btn.contains(e.target)){pop.classList.add('closed');btn.setAttribute('aria-expanded','false')}});
+let wheelAcc=0;
+btn.addEventListener('wheel',e=>{e.preventDefault();wheelAcc+=e.deltaY;if(Math.abs(wheelAcc)>40){setCur(cur().v+(wheelAcc<0?1:-1));wheelAcc=0}},{passive:false});
+document.addEventListener('keydown',e=>{
+  if(!(e.altKey&&(e.metaKey||e.ctrlKey)))return;
+  if(e.key==='ArrowUp'){e.preventDefault();setCur(cur().v+1)}
+  else if(e.key==='ArrowDown'){e.preventDefault();setCur(cur().v-1)}
+  else if(e.key.toLowerCase()==='m'){e.preventDefault();const d=cur();d.muted=!d.muted;render();syncMaster();toast(d.muted?`${d.name} no mudo`:`${d.name} volume ${d.v}`)}
+});
+render();syncMaster();
+</script>

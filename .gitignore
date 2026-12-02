@@ -1,0 +1,8 @@
+build/
+app/.build/
+server/node_modules/
+*.bak*
+*.log
+config.json
+cookie.json
+.DS_Store
